@@ -294,15 +294,15 @@
                     <h3 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider border-b border-slate-300 dark:border-slate-800 pb-2">
                         Schede su Fogli Google
                     </h3>
-                    <p class="text-xs text-slate-700 dark:text-slate-300">Modifica il foglio da PC. FitPro controlla le modifiche all’apertura e ogni minuto mentre l’app è visibile. Con il collegamento attivo, usa il foglio per modificare le schede.</p>
+                    <p class="text-xs text-slate-700 dark:text-slate-300">FitPro e Fogli Google si aggiornano a vicenda. Le schede vengono sincronizzate quando le modifichi, all’apertura e ogni minuto. Storico, massimali e impostazioni restano sul dispositivo.</p>
                     <a id="sheets-edit-link" href="https://sheets.google.com/" target="_blank" rel="noopener noreferrer" class="block text-sm font-bold text-emerald-700 dark:text-emerald-400 underline">Apri Fogli Google</a>
                     <details class="space-y-2 text-xs">
                         <summary class="cursor-pointer font-bold">Configura collegamento</summary>
                         <ol class="list-decimal space-y-1 pl-5">
-                            <li>Da PC, crea un foglio Google privato. Apri <strong>Estensioni → Apps Script</strong>.</li>
-                            <li>Genera il codice qui sotto dal dispositivo che contiene le schede. Incollalo in Apps Script, salva ed esegui <strong>preparaFitPro</strong> per creare la tabella iniziale.</li>
-                            <li>In Apps Script, scegli <strong>Esegui deployment → Nuovo deployment → App web</strong>. Imposta <strong>Esegui come me</strong> e accesso <strong>Chiunque</strong>. Lo script richiede la chiave privata per leggere la tabella.</li>
-                            <li>Incolla l’URL che termina in <code>/exec</code> e la chiave in FitPro. Nel foglio conserva le intestazioni e gli ID.</li>
+                            <li>Da PC, apri il foglio collegato a FitPro e vai su <strong>Estensioni → Apps Script</strong>.</li>
+                            <li>Genera il codice aggiornato, sostituisci il vecchio codice in Apps Script, salva ed esegui <strong>preparaFitPro</strong>. Il foglio esistente viene migrato senza ricreare le righe.</li>
+                            <li>Se esiste già un deployment, apri <strong>Esegui deployment → Gestisci deployment</strong>, modifica la web app e scegli <strong>Nuova versione</strong>. Per un collegamento nuovo, scegli <strong>Nuovo deployment → App web</strong>. Mantieni l’esecuzione come proprietario e l’accesso già usato.</li>
+                            <li>Torna qui, inserisci l’URL <code>/exec</code> e la chiave generata, poi collega il foglio. Risolvi i conflitti iniziali se appaiono. Nel foglio puoi aggiungere righe di tipo <code>routine</code> o <code>exercise</code>; gli ID mancanti vengono creati automaticamente.</li>
                         </ol>
                         <button type="button" onclick="prepareSheetsSetup()" class="p-2 bg-slate-300 dark:bg-slate-800 font-bold">Genera codice e chiave</button>
                         <textarea id="sheets-setup-code" rows="6" readonly hidden aria-label="Codice Apps Script" class="w-full bg-slate-200 dark:bg-slate-800 p-2 font-mono"></textarea>
@@ -310,9 +310,11 @@
                         <label class="block">Chiave privata<input id="sheets-key" type="password" class="block w-full bg-slate-200 dark:bg-slate-800 p-2" autocomplete="off"></label>
                         <div class="flex gap-2">
                             <button type="button" onclick="connectSheets()" class="p-2 bg-slate-300 dark:bg-slate-800 font-bold">Collega foglio</button>
+                            <button type="button" onclick="syncSheets()" class="p-2 bg-slate-300 dark:bg-slate-800 font-bold">Sincronizza ora</button>
                             <button type="button" onclick="disconnectSheets()" class="p-2 bg-slate-300 dark:bg-slate-800 font-bold">Scollega</button>
                         </div>
                     </details>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400">Nel foglio usa una riga <code>routine</code> per ogni scheda e righe <code>exercise</code> per i movimenti. Cambia <code>Ordine</code> per riordinare; imposta <code>Archiviato</code> su TRUE per archiviare. Mantieni gli ID e archivia invece di cancellare le righe.</p>
                     <p id="sheets-status" role="status" class="text-xs"></p>
                 </div>
 
@@ -489,6 +491,22 @@
                 <button onclick="closeModal('modal-day')" aria-label="Chiudi" class="w-8 h-8 -my-1 -mr-1 text-slate-500 dark:text-slate-400 text-sm">✕</button>
             </div>
             <div id="day-body" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <div id="modal-sheets-conflicts" class="hidden fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4">
+        <div class="bg-slate-100 dark:bg-slate-900 w-full max-w-lg max-h-[85vh] overflow-y-auto border border-amber-500 p-4 space-y-3">
+            <h2 class="text-sm font-black text-slate-900 dark:text-white">Modifiche in conflitto</h2>
+            <p class="text-xs text-slate-600 dark:text-slate-300">Lo stesso campo è cambiato sia in FitPro sia nel foglio. Scegli quale versione conservare.</p>
+            <div class="flex gap-2">
+                <button type="button" onclick="chooseAllSheetsConflicts('local')" class="p-2 bg-slate-300 dark:bg-slate-800 text-xs font-bold">Usa FitPro per tutti</button>
+                <button type="button" onclick="chooseAllSheetsConflicts('remote')" class="p-2 bg-slate-300 dark:bg-slate-800 text-xs font-bold">Usa Foglio per tutti</button>
+            </div>
+            <div id="sheets-conflict-list" class="space-y-2"></div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="cancelSheetsConflicts()" class="p-2 text-xs">Annulla</button>
+                <button type="button" onclick="resolveSheetsConflicts()" class="p-2 bg-emerald-500 text-slate-950 text-xs font-black">Applica scelte</button>
+            </div>
         </div>
     </div>
 
@@ -942,9 +960,12 @@
                 </button>`).join('');
         }
 
+        let lastSyncedAppFingerprint = null;
+
         function saveAppData() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                if (sheetsConnection && lastSyncedAppFingerprint !== JSON.stringify(localSheetRows())) scheduleSheetsSync();
             } catch (e) {}
         }
 
@@ -1387,12 +1408,13 @@
                 });
             } else {
                 let html = `
-                    <div class="flex items-center justify-between border-b border-slate-300 dark:border-slate-800 pb-2">
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-300 dark:border-slate-800 pb-2">
                         <div>
                             <h2 class="text-lg font-black text-slate-900 dark:text-white">Schede Programma</h2>
                             <p class="text-xs text-slate-500 dark:text-slate-400">Suddivisione Allenamenti Giornalieri</p>
                             <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Tocca o scorri a destra un esercizio per modificarlo, a sinistra per eliminarlo. Trascina ⠿ per cambiare l'ordine. Usa la matita per il titolo.</p>
                         </div>
+                        <button onclick="openNewRoutineModal()" class="shrink-0 px-3 py-2 bg-emerald-500 text-slate-950 text-xs font-black">＋ NUOVA SCHEDA</button>
                     </div>
 
                     <div class="space-y-3">
@@ -1406,7 +1428,10 @@
                                     ${r.category ? `<span class="text-[9px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-none font-bold uppercase">${esc(r.category)}</span>` : ''}
                                     <h3 class="text-sm font-bold text-slate-900 dark:text-white mt-1">${esc(r.name)}</h3>
                                 </div>
-                                <button onclick="openRoutineModal('${r.id}')" aria-label="Modifica titolo allenamento" title="Modifica titolo" class="w-9 h-9 shrink-0 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 flex items-center justify-center active:scale-95 transition">${PENCIL_ICON}</button>
+                                <div class="flex shrink-0 gap-1">
+                                    <button onclick="openRoutineModal('${r.id}')" aria-label="Modifica titolo allenamento" title="Modifica titolo" class="w-9 h-9 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 flex items-center justify-center active:scale-95 transition">${PENCIL_ICON}</button>
+                                    <button onclick="confirmArchiveRoutine('${r.id}')" aria-label="Archivia scheda" title="Archivia scheda" class="w-9 h-9 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-center justify-center font-black">⌑</button>
+                                </div>
                             </div>
 
                             ${r.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 italic">${esc(r.notes)}</p>` : ''}
@@ -1675,6 +1700,7 @@
         }
 
         function moveRoutineExercise(routineId, from, to) {
+            if (sheetsBlocksRoutineEdit()) return;
             moveItem(appData.routines.find(x => x.id === routineId).exercises, from, to);
             saveAppData();
             renderRoutineViews();
@@ -1684,32 +1710,48 @@
         let routineEditId = null;
 
         function openRoutineModal(routineId) {
-            const r = appData.routines.find(x => x.id === routineId);
-            if (!r) return;
+            const routine = appData.routines.find(item => item.id === routineId);
+            if (!routine) return;
             routineEditId = routineId;
-            document.getElementById('rm-name').value = r.name;
-            document.getElementById('rm-category').value = r.category || '';
-            document.getElementById('rm-notes').value = r.notes || '';
+            document.getElementById('rm-name').value = routine.name;
+            document.getElementById('rm-category').value = routine.category || '';
+            document.getElementById('rm-notes').value = routine.notes || '';
+            document.getElementById('modal-routine').classList.remove('hidden');
+        }
+
+        function openNewRoutineModal() {
+            routineEditId = null;
+            document.getElementById('rm-name').value = '';
+            document.getElementById('rm-category').value = '';
+            document.getElementById('rm-notes').value = '';
             document.getElementById('modal-routine').classList.remove('hidden');
         }
 
         function saveRoutine() {
-            const r = appData.routines.find(x => x.id === routineEditId);
-            if (!r) return;
+            if (sheetsBlocksRoutineEdit()) return;
+            let routine = routineEditId ? appData.routines.find(item => item.id === routineEditId) : null;
             const name = document.getElementById('rm-name').value.trim();
             if (!name) { showToast("Inserisci il titolo dell'allenamento", 'warning'); return; }
-            r.name = name;
-            r.category = document.getElementById('rm-category').value.trim();
-            r.notes = document.getElementById('rm-notes').value.trim();
-            if (activeWorkout && activeWorkout.routineId === r.id) activeWorkout.routineName = name;
+            const category = document.getElementById('rm-category').value.trim();
+            const notes = document.getElementById('rm-notes').value.trim();
+            if (!routine) {
+                routine = { id: `routine-${crypto.randomUUID()}`, name, category, notes, exercises: [] };
+                appData.routines.push(routine);
+            } else {
+                routine.name = name;
+                routine.category = category;
+                routine.notes = notes;
+                if (activeWorkout && activeWorkout.routineId === routine.id) activeWorkout.routineName = name;
+            }
+            routineEditId = routine.id;
             saveAppData();
             closeModal('modal-routine');
             renderRoutineViews();
-            showToast('Allenamento aggiornato', 'success');
+            showToast(routine.exercises.length ? 'Allenamento aggiornato' : 'Scheda creata', 'success');
         }
 
         function saveRoutineExercise() {
-            if (!routineExCtx) return;
+            if (sheetsBlocksRoutineEdit() || !routineExCtx) return;
             const r = appData.routines.find(x => x.id === routineExCtx.rid);
             const name = document.getElementById('re-name').value.trim();
             if (!name) { showToast("Inserisci il nome dell'esercizio", 'warning'); return; }
@@ -1735,7 +1777,7 @@
 
             let exId;
             if (routineExCtx.idx === null) {
-                exId = 'ex-' + Date.now();
+                exId = 'ex-' + crypto.randomUUID();
                 r.exercises.push({ id: exId, name, sets, repMin, repMax, unit, startWeight, lift });
                 showToast(`Esercizio "${name}" aggiunto`, 'success');
             } else {
@@ -1749,18 +1791,51 @@
             renderRoutineViews();
         }
 
-        function confirmDeleteRoutineExercise(routineId, idx) {
-            openConfirmModal('Elimina esercizio', "Vuoi eliminare questo esercizio dalla scheda? L'operazione non si pu\u00f2 annullare.", () => {
-                const r = appData.routines.find(x => x.id === routineId);
-                if (r) r.exercises.splice(idx, 1);
-                saveAppData();
+        function confirmArchiveRoutine(routineId) {
+            const routine = appData.routines.find(item => item.id === routineId);
+            if (!routine) return;
+            openConfirmModal('Archivia scheda', 'La scheda e i suoi esercizi spariranno dal programma attivo. Storico e progressioni resteranno conservati.', () => {
+                archiveRoutinePlan(routineId);
                 closeModal('modal-confirm');
-                renderRoutineViews();
-                showToast('Esercizio eliminato dalla scheda', 'info');
+            });
+        }
+
+        function archiveRoutinePlan(routineId) {
+            if (sheetsBlocksRoutineEdit()) return;
+            const routineIndex = appData.routines.findIndex(item => item.id === routineId);
+            if (routineIndex < 0) return;
+            const routine = appData.routines[routineIndex];
+            const archives = sheetsMeta().archives.filter(record => record.routineId !== routineId);
+            archives.push({ kind: 'routine', routineId, exerciseId: '', name: routine.name,
+                category: routine.category || '', notes: routine.notes || '', order: routineIndex, archived: true });
+            routine.exercises.forEach((exercise, exerciseIndex) => archives.push({
+                kind: 'exercise', routineId, exerciseId: exercise.id, name: exercise.name, sets: exercise.sets,
+                repMin: exercise.repMin, repMax: exercise.repMax, unit: exercise.unit || 'reps',
+                startWeight: Number(exercise.startWeight) || 0, lift: exercise.lift || '',
+                order: exerciseIndex, archived: true
+            }));
+            saveSheetsMeta({ ...sheetsMeta(), archives });
+            appData.routines.splice(routineIndex, 1);
+            saveAppData();
+            renderRoutineViews();
+            showToast('Scheda archiviata. Lo storico resta disponibile.', 'info');
+        }
+
+        function confirmDeleteRoutineExercise(routineId, idx) {
+            const routine = appData.routines.find(item => item.id === routineId);
+            const exercise = routine?.exercises[idx];
+            if (!routine || !exercise) return;
+            openConfirmModal('Archivia esercizio', 'L’esercizio sparirà dalla scheda attiva. Le sedute e le progressioni già salvate resteranno disponibili.', () => {
+                archiveRoutineExercise(routineId, exercise.id);
+                closeModal('modal-confirm');
             });
         }
 
         function startWorkoutFromRoutine(routineId) {
+            if (sheetsRequest) {
+                showToast('Attendi la fine della sincronizzazione prima di iniziare.', 'info');
+                return;
+            }
             const routine = appData.routines.find(r => r.id === routineId);
             if (!routine) return;
 
@@ -2113,6 +2188,7 @@
             activeWorkout = null;
             saveDraft();
             updateWorkoutClock();
+            scheduleSheetsSync();
             stopRestTimer();
             closeModal('modal-confirm');
             if (activeTab === 'schede') renderSchedeTab();
@@ -2493,175 +2569,640 @@
             renderSheetsStatus();
         }
 
-        const SHEETS_COLUMNS = ['ID scheda', 'ID esercizio', 'Titolo', 'Categoria', 'Note', 'Esercizio', 'Serie', 'Minimo', 'Massimo', 'Unità', 'Peso kg'];
-
+        const SHEETS_COLUMNS = ['Tipo', 'ID scheda', 'ID esercizio', 'Titolo', 'Categoria', 'Note', 'Ordine', 'Esercizio', 'Serie', 'Minimo', 'Massimo', 'Unità', 'Peso kg', 'Massimale collegato', 'Archiviato'];
         const SHEETS_CONNECTION_KEY = 'fitpro_sheets_connection';
+        const SHEETS_SYNC_KEY = STORAGE_KEY + '_sheets_sync_v2';
         let sheetsConnection = null;
         let sheetsRequest = null;
         let sheetsStatus = '';
+        let sheetsSyncTimer = null;
+        let sheetsConflictChoices = {};
+        let pendingSheetsConflicts = null;
+
+        function sheetsMeta() {
+            try {
+                const value = JSON.parse(localStorage.getItem(SHEETS_SYNC_KEY));
+                return value && Array.isArray(value.archives)
+                    ? { ...value, base: Array.isArray(value.base) ? value.base : [], bases: value.bases || {} }
+                    : { base: [], archives: [], bases: {} };
+            } catch {
+                return { base: [], archives: [], bases: {} };
+            }
+        }
+
+        function saveSheetsMeta(meta) {
+            localStorage.setItem(SHEETS_SYNC_KEY, JSON.stringify(meta));
+        }
+
+        function saveSheetsBase(meta, endpoint, records) {
+            const bases = { ...(meta.bases || {}), [endpoint]: records };
+            return { ...meta, base: records, baseEndpoint: endpoint, bases };
+        }
+
+        function localSheetRows() {
+            const rows = [];
+            appData.routines.forEach((routine, routineIndex) => {
+                rows.push({ kind: 'routine', routineId: routine.id, exerciseId: '', name: routine.name,
+                    category: routine.category || '', notes: routine.notes || '', order: routineIndex, archived: false });
+                routine.exercises.forEach((exercise, exerciseIndex) => rows.push({
+                    kind: 'exercise', routineId: routine.id, exerciseId: exercise.id, name: exercise.name,
+                    sets: Number(exercise.sets), repMin: Number(exercise.repMin), repMax: Number(exercise.repMax),
+                    unit: exercise.unit || 'reps', startWeight: Number(exercise.startWeight) || 0,
+                    lift: exercise.lift || '', order: exerciseIndex, archived: false
+                }));
+            });
+            return rows.concat(sheetsMeta().archives);
+        }
+
+        function sheetRecordKey(record) {
+            return record.kind === 'routine' ? `routine:${record.routineId}` : `exercise:${record.exerciseId}`;
+        }
+
+        function sheetRowsForTransport(records) {
+            const routineOrders = new Map(records.filter(record => record.kind === 'routine')
+                .map(record => [record.routineId, record.order]));
+            const sorted = records.slice().sort((a, b) => {
+                const group = (routineOrders.get(a.routineId) ?? Number.MAX_SAFE_INTEGER) -
+                    (routineOrders.get(b.routineId) ?? Number.MAX_SAFE_INTEGER);
+                if (group) return group;
+                if (a.routineId !== b.routineId) return a.routineId.localeCompare(b.routineId);
+                if (a.kind !== b.kind) return a.kind === 'routine' ? -1 : 1;
+                return a.order - b.order || sheetRecordKey(a).localeCompare(sheetRecordKey(b));
+            });
+            return [SHEETS_COLUMNS, ...sorted.map(record => [
+                record.kind, record.routineId, record.exerciseId, record.kind === 'routine' ? record.name : '',
+                record.kind === 'routine' ? record.category : '', record.kind === 'routine' ? record.notes : '',
+                record.order, record.kind === 'exercise' ? record.name : '', record.sets ?? '',
+                record.repMin ?? '', record.repMax ?? '', record.unit ?? '', record.startWeight ?? '',
+                record.lift ?? '', record.archived ? 'TRUE' : 'FALSE'
+            ])];
+        }
+
+        function parseSheetRows(rows) {
+            if (!Array.isArray(rows) || rows.length < 1 || !Array.isArray(rows[0])) {
+                throw new Error('Il foglio non contiene una tabella valida.');
+            }
+            const header = rows[0].map(value => String(value).trim());
+            const column = name => header.indexOf(name);
+            const routineColumn = column('ID scheda');
+            const exerciseColumn = column('ID esercizio');
+            const titleColumn = column('Titolo');
+            const nameColumn = column('Esercizio');
+            if (routineColumn < 0 || exerciseColumn < 0 || titleColumn < 0 || nameColumn < 0) {
+                throw new Error('Aggiorna il progetto Apps Script per migrare le intestazioni del foglio.');
+            }
+            const cell = (row, name, fallback = '') => {
+                const index = column(name);
+                return index < 0 || row[index] == null ? fallback : row[index];
+            };
+            const records = [];
+            let needsIdWrite = false;
+            const seen = new Set();
+            rows.slice(1).forEach((row, index) => {
+                if (!Array.isArray(row) || row.every(value => value === '' || value == null)) return;
+                const routineId = String(row[routineColumn] ?? '').trim();
+                const exerciseId = String(row[exerciseColumn] ?? '').trim();
+                const exerciseName = String(cell(row, 'Esercizio')).trim();
+                const title = String(cell(row, 'Titolo')).trim();
+                let kind = String(cell(row, 'Tipo')).trim().toLowerCase();
+                if (!kind) kind = exerciseId || exerciseName ? 'exercise' : 'routine';
+                const name = kind === 'exercise' ? exerciseName : title;
+                if (!['routine', 'exercise'].includes(kind)) throw new Error(`Tipo non valido alla riga ${index + 2}.`);
+                if (!routineId && kind === 'routine' && !name) return;
+                if (!routineId && kind === 'exercise') throw new Error(`Manca l’ID scheda alla riga ${index + 2}.`);
+                const id = kind === 'routine' ? routineId : exerciseId;
+                const archivedText = String(cell(row, 'Archiviato')).trim().toLowerCase();
+                const archived = ['true', 'vero', '1', 'si', 'sì', 'archiviato'].includes(archivedText);
+                const orderCell = Number(cell(row, 'Ordine'));
+                if (!id) needsIdWrite = true;
+                const record = kind === 'routine' ? {
+                    kind, routineId: id || `routine-${crypto.randomUUID()}`, exerciseId: '',
+                    name, category: String(cell(row, 'Categoria')).trim(), notes: String(cell(row, 'Note')).trim(),
+                    order: Number.isFinite(orderCell) && orderCell >= 0 ? orderCell : records.filter(item => item.kind === kind).length,
+                    archived
+                } : {
+                    kind, routineId, exerciseId: id || `ex-${crypto.randomUUID()}`, name,
+                    sets: Number(cell(row, 'Serie')), repMin: Number(cell(row, 'Minimo')),
+                    repMax: Number(cell(row, 'Massimo')), unit: String(cell(row, 'Unità')).trim(),
+                    startWeight: Number(String(cell(row, 'Peso kg')).replace(',', '.')),
+                    lift: String(cell(row, 'Massimale collegato')).trim(),
+                    order: Number.isFinite(orderCell) && orderCell >= 0 ? orderCell : records.filter(item => item.kind === kind && item.routineId === routineId).length,
+                    archived
+                };
+                if (!record.name) throw new Error(`Manca il nome alla riga ${index + 2}.`);
+                if (kind === 'exercise' && (!Number.isSafeInteger(record.sets) || record.sets < 1 ||
+                    !Number.isSafeInteger(record.repMin) || record.repMin < 1 ||
+                    !Number.isSafeInteger(record.repMax) || record.repMax < record.repMin ||
+                    !['reps', 'sec'].includes(record.unit) || !String(cell(row, 'Peso kg')).trim() ||
+                    !Number.isFinite(record.startWeight))) {
+                    throw new Error(`Valori dell’esercizio non validi alla riga ${index + 2}.`);
+                }
+                const key = sheetRecordKey(record);
+                if (seen.has(key)) throw new Error(`ID duplicato alla riga ${index + 2}.`);
+                seen.add(key);
+                records.push(record);
+            });
+            const routineIds = new Set(records.filter(record => record.kind === 'routine').map(record => record.routineId));
+            records.filter(record => record.kind === 'exercise' && !routineIds.has(record.routineId))
+                .forEach(record => { throw new Error(`La scheda ${record.routineId} dell’esercizio ${record.name} non esiste nel foglio.`); });
+            records.needsIdWrite = needsIdWrite;
+            return records;
+        }
+
+        function validateSheetRecordIds(records) {
+            const ids = new Set();
+            for (const record of records) {
+                const id = record.kind === 'routine' ? record.routineId : record.exerciseId;
+                if (!id || ids.has(id)) throw new Error(`ID mancante o duplicato: ${id || '(vuoto)'}.`);
+                ids.add(id);
+            }
+        }
+
+        function mergeSheetRecords(baseRecords, localRecords, remoteRecords, choices = {}) {
+            const base = new Map(baseRecords.map(record => [sheetRecordKey(record), record]));
+            const local = new Map(localRecords.map(record => [sheetRecordKey(record), record]));
+            const remote = new Map(remoteRecords.map(record => [sheetRecordKey(record), record]));
+            const keys = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
+            const merged = [];
+            const conflicts = [];
+            for (const key of keys) {
+                // Absence from a table is not deletion. Only an explicit archived flag retires a record.
+                const b = base.get(key), l = local.get(key), r = remote.get(key);
+                const template = l || r || b;
+                const result = {};
+                for (const field of Object.keys(template)) {
+                    const bv = b?.[field];
+                    const lv = l?.[field] ?? bv;
+                    const rv = r?.[field] ?? bv;
+                    const localChanged = b ? lv !== bv : l && lv !== undefined && lv !== '';
+                    const remoteChanged = b ? rv !== bv : r && rv !== undefined && rv !== '';
+                    let value;
+                    if (localChanged && remoteChanged && lv !== rv) {
+                        const choiceKey = `${key}|${field}`;
+                        if (choices[choiceKey]) value = choices[choiceKey] === 'local' ? lv : rv;
+                        else conflicts.push({ key, field, local: lv, remote: rv });
+                    } else if (localChanged) value = lv;
+                    else if (remoteChanged) value = rv;
+                    else value = lv ?? rv ?? bv;
+                    result[field] = value;
+                }
+                merged.push(result);
+            }
+            return { records: merged, conflicts };
+        }
+
+        function updateLocalRoutines(records, endpoint = '') {
+            const seen = new Set();
+            records.forEach(record => {
+                const key = sheetRecordKey(record);
+                if (seen.has(key)) throw new Error(`ID duplicato nella sincronizzazione: ${key}.`);
+                seen.add(key);
+            });
+            const active = records.filter(record => !record.archived);
+            const routineRecords = active.filter(record => record.kind === 'routine').sort((a, b) => a.order - b.order);
+            const routines = routineRecords.map(record => ({
+                id: record.routineId, name: record.name, category: record.category || '', notes: record.notes || '',
+                exercises: active.filter(item => item.kind === 'exercise' && item.routineId === record.routineId)
+                    .sort((a, b) => a.order - b.order).map(exercise => ({
+                        id: exercise.exerciseId, name: exercise.name, sets: exercise.sets, repMin: exercise.repMin,
+                        repMax: exercise.repMax, unit: exercise.unit, startWeight: exercise.startWeight,
+                        ...(exercise.lift ? { lift: exercise.lift } : {})
+                    }))
+            }));
+            if (routines.some(routine => !routine.exercises || routine.exercises.length === 0)) {
+                // An intentionally empty routine is allowed.
+            }
+            const knownRoutineIds = new Set(records.filter(record => record.kind === 'routine').map(record => record.routineId));
+            if (active.some(record => record.kind === 'exercise' && !knownRoutineIds.has(record.routineId))) {
+                throw new Error('Il foglio contiene un esercizio senza scheda valida.');
+            }
+            const updatedAppData = { ...appData, routines };
+            const updatedMeta = saveSheetsBase({ ...sheetsMeta(), archives: records.filter(record => record.archived) }, endpoint, records);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedAppData));
+            appData = updatedAppData;
+            saveSheetsMeta(updatedMeta);
+            lastSyncedAppFingerprint = JSON.stringify(localSheetRows());
+        }
+
+        function archiveRoutineExercise(routineId, exerciseId) {
+            if (sheetsBlocksRoutineEdit()) return;
+            const routine = appData.routines.find(item => item.id === routineId);
+            const index = routine?.exercises.findIndex(item => item.id === exerciseId) ?? -1;
+            if (!routine || index < 0) return;
+            const exercise = routine.exercises[index];
+            const archives = sheetsMeta().archives.filter(record =>
+                !(record.kind === 'exercise' && record.exerciseId === exerciseId));
+            archives.push({
+                kind: 'exercise', routineId, exerciseId, name: exercise.name, sets: exercise.sets,
+                repMin: exercise.repMin, repMax: exercise.repMax, unit: exercise.unit || 'reps',
+                startWeight: Number(exercise.startWeight) || 0, lift: exercise.lift || '', order: index, archived: true
+            });
+            saveSheetsMeta({ ...sheetsMeta(), archives });
+            routine.exercises.splice(index, 1);
+            saveAppData();
+            renderRoutineViews();
+            showToast('Esercizio archiviato. Lo storico resta disponibile.', 'info');
+        }
 
         function prepareSheetsSetup() {
-            const key = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+            const key = sheetsConnection?.key || Array.from(crypto.getRandomValues(new Uint8Array(32)),
                 byte => byte.toString(16).padStart(2, '0')).join('');
-            const rows = [SHEETS_COLUMNS];
-            for (const routine of appData.routines) {
-                rows.push([routine.id, '', routine.name, routine.category || '', routine.notes || '', '', '', '', '', '', '']);
-                for (const exercise of routine.exercises) {
-                    rows.push([routine.id, exercise.id, '', '', '', exercise.name, exercise.sets,
-                        exercise.repMin, exercise.repMax, exercise.unit || 'reps', exercise.startWeight ?? 0]);
-                }
-            }
+            const initialRows = sheetRowsForTransport(localSheetRows());
             const code = document.getElementById('sheets-setup-code');
             code.hidden = false;
-            code.value = `function preparaFitPro() {
+            code.value = `const FITPRO_HEADERS = ${JSON.stringify(SHEETS_COLUMNS)};
+const FITPRO_INITIAL_ROWS = ${JSON.stringify(initialRows)};
+
+function preparaFitPro() {
   const file = SpreadsheetApp.getActiveSpreadsheet();
-  if (file.getSheetByName('FitPro')) throw new Error('La scheda FitPro esiste già.');
-  const rows = ${JSON.stringify(rows)};
-  const tab = file.insertSheet('FitPro');
-  const safeRows = rows.map(row => row.map(value =>
-    typeof value === 'string' && /^[=']/.test(value) ? "'" + value : value));
-  tab.getRange(1, 1, rows.length, rows[0].length).setValues(safeRows);
-  tab.setFrozenRows(1);
-  PropertiesService.getScriptProperties().setProperties({
-    fitproId: file.getId(),
-    fitproKey: ${JSON.stringify(key)}
-  });
+  let tab = file.getSheetByName('FitPro');
+  if (!tab) {
+    tab = file.insertSheet('FitPro');
+    tab.getRange(1, 1, FITPRO_INITIAL_ROWS.length, FITPRO_HEADERS.length).setValues(FITPRO_INITIAL_ROWS);
+    tab.setFrozenRows(1);
+  } else {
+    migraIntestazioni_(tab);
+  }
+  const meta = metaSheet_(file);
+  PropertiesService.getScriptProperties().setProperties({ fitproId: file.getId(), fitproKey: ${JSON.stringify(key)} });
+  if (!meta.getRange('A1').getValue()) meta.getRange('A1:B2').setValues([['version', 'hash'], [1, hashRows_(readRows_(tab))]]);
 }
 
 function doPost(event) {
-  const properties = PropertiesService.getScriptProperties();
-  const expected = properties.getProperty('fitproKey');
-  let result = { error: 'Chiave privata non valida.' };
-  if (expected && event && event.postData && event.postData.contents === expected) {
-    const file = SpreadsheetApp.openById(properties.getProperty('fitproId'));
+  const parameters = event && event.parameter || {};
+  const nonce = String(parameters.nonce || '');
+  let body;
+  try { body = JSON.parse(parameters.payload || '{}'); }
+  catch (error) { return json_({ error: 'Richiesta non valida.' }, nonce); }
+  const props = PropertiesService.getScriptProperties();
+  if (!body.key || body.key !== props.getProperty('fitproKey')) return json_({ error: 'Chiave privata non valida.' }, nonce);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const file = SpreadsheetApp.openById(props.getProperty('fitproId'));
     const tab = file.getSheetByName('FitPro');
-    result = tab ? {
-      rows: tab.getRange(1, 1, Math.max(1, tab.getLastRow()), 11).getValues(),
-      editUrl: 'https://docs.google.com/spreadsheets/d/' + file.getId() + '/edit#gid=' + tab.getSheetId()
-    } : { error: 'Scheda FitPro mancante.' };
+    if (!tab) return json_({ error: 'Scheda FitPro mancante.' }, nonce);
+    migraIntestazioni_(tab);
+    const meta = metaSheet_(file);
+    let version = Number(meta.getRange('A2').getValue()) || 1;
+    const rows = readRows_(tab);
+    const hash = hashRows_(rows);
+    if (body.action === 'read') return json_({ rows, version, hash, editUrl: file.getUrl() + '#gid=' + tab.getSheetId() }, nonce);
+    const matches = body.expectedVersion === version && body.expectedHash === hash;
+    if (body.action === 'verify') return json_({ current: matches, stale: !matches, version, hash }, nonce);
+    if (!['write', 'resolve'].includes(body.action) || !Array.isArray(body.rows)) return json_({ error: 'Operazione non valida.' }, nonce);
+    const latestHash = hashRows_(readRows_(tab));
+    if (!matches || latestHash !== body.expectedHash) return json_({ stale: true, version, hash: latestHash }, nonce);
+    if (body.rows.length < 1 || body.rows[0].length !== FITPRO_HEADERS.length) return json_({ error: 'Tabella inviata non valida.' }, nonce);
+    writeRows_(tab, body.rows);
+    tab.setFrozenRows(1);
+    version++;
+    meta.getRange('A1:B2').setValues([['version', 'hash'], [version, hashRows_(body.rows)]]);
+    return json_({ ok: true, version, hash: hashRows_(body.rows), editUrl: file.getUrl() + '#gid=' + tab.getSheetId() }, nonce);
+  } finally { lock.releaseLock(); }
+}
+
+function migraIntestazioni_(tab) {
+  const current = tab.getLastColumn() ? tab.getRange(1, 1, 1, tab.getLastColumn()).getValues()[0].map(String) : [];
+  if (!current.includes('ID scheda') || !current.includes('ID esercizio')) throw new Error('Intestazioni FitPro non riconosciute');
+  FITPRO_HEADERS.forEach(header => {
+    if (!current.includes(header)) { current.push(header); tab.getRange(1, current.length).setValue(header); }
+  });
+}
+function writeRows_(tab, rows) {
+  const all = tab.getRange(1, 1, Math.max(1, tab.getLastRow()), tab.getLastColumn()).getValues();
+  const headers = all[0].map(String);
+  const routineIdIndex = headers.indexOf('ID scheda');
+  const exerciseIdIndex = headers.indexOf('ID esercizio');
+  const customColumns = headers.map((header, index) => ({header, index}))
+    .filter(column => column.header && FITPRO_HEADERS.indexOf(column.header) < 0);
+  const customValues = new Map();
+  all.slice(1).forEach(row => {
+    const routineId = String(row[routineIdIndex] || '');
+    const exerciseId = String(row[exerciseIdIndex] || '');
+    const key = exerciseId ? 'exercise:' + exerciseId : routineId ? 'routine:' + routineId : '';
+    if (key) customValues.set(key, customColumns.map(column => row[column.index]));
+  });
+  const matrix = Array.from({length: Math.max(all.length, rows.length)}, () => Array(headers.length).fill(''));
+  rows.forEach((row, rowIndex) => {
+    FITPRO_HEADERS.forEach((header, fieldIndex) => {
+      const columnIndex = headers.indexOf(header);
+      if (columnIndex < 0) throw new Error('Colonna FitPro mancante');
+      matrix[rowIndex][columnIndex] = row[fieldIndex] ?? '';
+    });
+    if (rowIndex === 0) return;
+    const key = row[2] ? 'exercise:' + row[2] : row[1] ? 'routine:' + row[1] : '';
+    const customRow = customValues.get(key) || [];
+    customColumns.forEach((column, customIndex) => {
+      matrix[rowIndex][column.index] = customRow[customIndex] ?? '';
+    });
+  });
+  tab.getRange(1, 1, matrix.length, headers.length).setValues(matrix);
+}
+function metaSheet_(file) {
+  let tab = file.getSheetByName('_FitProMeta');
+  if (!tab) { tab = file.insertSheet('_FitProMeta'); tab.hideSheet(); }
+  return tab;
+}
+function onEdit(event) {
+  const tab = event && event.range && event.range.getSheet();
+  if (!tab || tab.getName() !== 'FitPro' || event.range.getRow() === 1) return;
+  const headers = tab.getRange(1, 1, 1, tab.getLastColumn()).getValues()[0].map(String);
+  const typeCol = headers.indexOf('Tipo') + 1;
+  const routineCol = headers.indexOf('ID scheda') + 1;
+  const exerciseCol = headers.indexOf('ID esercizio') + 1;
+  const titleCol = headers.indexOf('Titolo') + 1;
+  const nameCol = headers.indexOf('Esercizio') + 1;
+  const row = event.range.getRow();
+  const kind = String(tab.getRange(row, typeCol).getValue() || (tab.getRange(row, titleCol).getValue() ? 'routine' : 'exercise')).toLowerCase();
+  tab.getRange(row, typeCol).setValue(kind);
+  if (kind === 'routine' && !tab.getRange(row, routineCol).getValue() && tab.getRange(row, titleCol).getValue()) {
+    tab.getRange(row, routineCol).setValue('routine-' + Utilities.getUuid());
   }
-  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  if (kind === 'exercise' && !tab.getRange(row, exerciseCol).getValue() && tab.getRange(row, nameCol).getValue()) {
+    tab.getRange(row, exerciseCol).setValue('ex-' + Utilities.getUuid());
+  }
+}
+function readRows_(tab) {
+  const lastRow = Math.max(1, tab.getLastRow());
+  const values = tab.getRange(1, 1, lastRow, tab.getLastColumn()).getValues();
+  const headers = values[0].map(String);
+  const indexes = FITPRO_HEADERS.map(header => headers.indexOf(header));
+  if (indexes.some(index => index < 0)) throw new Error('Migrazione intestazioni incompleta');
+  return values.map(row => indexes.map(index => row[index] ?? ''));
+}
+function hashRows_(rows) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(rows), Utilities.Charset.UTF_8);
+  return bytes.map(byte => ('0' + ((byte + 256) % 256).toString(16)).slice(-2)).join('');
+}
+function json_(value, nonce) {
+  const encoded = Utilities.base64Encode(JSON.stringify(value), Utilities.Charset.UTF_8);
+  const html = '<!doctype html><html><body><scr' + 'ipt>' +
+    'const raw=atob(' + JSON.stringify(encoded) + ');' +
+    'const bytes=Uint8Array.from(raw,ch=>ch.charCodeAt(0));' +
+    'const payload=JSON.parse(new TextDecoder().decode(bytes));' +
+    'window.parent.postMessage({nonce:' + JSON.stringify(String(nonce || '')) + ',payload:payload},"*");' +
+    '</scr' + 'ipt></body></html>';
+  return HtmlService.createHtmlOutput(html);
 }`;
             document.getElementById('sheets-key').value = key;
             code.focus();
             code.select();
         }
 
-        function updateRoutinesFromSheet([header, ...rows], routines) {
-            if (!Array.isArray(header) || header.length !== SHEETS_COLUMNS.length ||
-                !SHEETS_COLUMNS.every((column, i) => column === header[i]) || !rows.length) {
-                throw new Error('Controlla le intestazioni della scheda FitPro.');
-            }
-            const updated = JSON.parse(JSON.stringify(routines));
-            const seen = new Set();
-            const cellText = value => String(value).trim();
-            rows.forEach((row, index) => {
-                if (!Array.isArray(row)) throw new Error('Formato del foglio non valido.');
-                if (row.every(value => value === '')) return;
-                const [routineId, exerciseId = '', title = '', category = '', notes = '', name = '',
-                    setsText, minText, maxText, unit, weightText] = row;
-                const routine = updated.find(item => item.id === routineId);
-                const exercise = routine?.exercises.find(item => item.id === exerciseId);
-                const key = JSON.stringify([routineId, exerciseId]);
-                const invalid = () => new Error(`Riga dati ${index + 1} non valida. Controlla ID e valori.`);
-                if (!routine || (exerciseId && !exercise) || seen.has(key) || row.length > header.length) throw invalid();
-                seen.add(key);
-                if (!exerciseId) {
-                    if (!cellText(title)) throw invalid();
-                    Object.assign(routine, { name: cellText(title), category: cellText(category), notes: cellText(notes) });
-                    return;
-                }
-                const [sets, repMin, repMax] = [setsText, minText, maxText].map(Number);
-                const startWeight = Number(String(weightText ?? '').trim().replace(',', '.'));
-                if (!cellText(name) || ![sets, repMin, repMax].every(n => Number.isSafeInteger(n) && n > 0) ||
-                    repMax < repMin || !['reps', 'sec'].includes(unit) || !String(weightText ?? '').trim() ||
-                    !Number.isFinite(startWeight)) throw invalid();
-                Object.assign(exercise, { name: cellText(name), sets, repMin, repMax, unit, startWeight });
-            });
-            return updated;
-        }
-
         function renderSheetsStatus() {
+            const connection = sheetsConnection;
             document.getElementById('sheets-status').textContent = sheetsStatus ||
-                (sheetsConnection ? 'Aggiornamento automatico attivo.' : 'Nessun foglio collegato.');
-            document.getElementById('sheets-edit-link').href = sheetsConnection?.editUrl || 'https://sheets.google.com/';
+                (connection ? 'Sincronizzazione bidirezionale attiva.' : 'Nessun foglio collegato.');
+            document.getElementById('sheets-edit-link').href = connection?.editUrl || 'https://sheets.google.com/';
         }
 
         async function connectSheets() {
-            if (sheetsRequest) return;
             const endpoint = document.getElementById('sheets-endpoint').value.trim();
             const key = document.getElementById('sheets-key').value.trim();
             if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint) ||
                 !/^[a-f0-9]{64}$/.test(key)) {
-                sheetsStatus = 'Inserisci l’URL /exec di Apps Script e la chiave generata da FitPro.';
+                sheetsStatus = 'Inserisci URL /exec di Apps Script e chiave privata valida.';
                 renderSheetsStatus();
                 return;
             }
-            await syncSheets({ endpoint, key }, true);
+            const connection = { endpoint, key };
+            await syncSheets(connection, true);
         }
 
         function disconnectSheets() {
-            const request = sheetsRequest;
+            sheetsRequest?.abort();
             sheetsRequest = null;
-            request?.abort();
+            clearTimeout(sheetsSyncTimer);
             localStorage.removeItem(SHEETS_CONNECTION_KEY);
             sheetsConnection = null;
             sheetsStatus = '';
             renderImpostazioniTab();
         }
 
-        async function syncSheets(connection = sheetsConnection, connecting = false) {
-            if (!connection || sheetsRequest || (!connecting && document.hidden)) return;
+        function sheetsBlocksRoutineEdit() {
+            if (!sheetsRequest) return false;
+            showToast('Attendi la fine della sincronizzazione prima di modificare le schede.', 'info');
+            return true;
+        }
+
+        function scheduleSheetsSync() {
+            if (!sheetsConnection || sheetsRequest || pendingSheetsConflicts) return;
+            if (lastSyncedAppFingerprint === JSON.stringify(localSheetRows())) return;
             if (activeWorkout) {
-                sheetsStatus = 'Aggiornamento in pausa durante l’allenamento.';
+                sheetsStatus = 'Modifiche in attesa fino alla fine dell’allenamento.';
+                renderSheetsStatus();
+                return;
+            }
+            sheetsStatus = 'Modifiche in attesa di sincronizzazione.';
+            renderSheetsStatus();
+            clearTimeout(sheetsSyncTimer);
+            sheetsSyncTimer = setTimeout(() => syncSheets(), 1200);
+        }
+
+        async function postSheets(action, connection, payload = {}) {
+            const nonce = crypto.randomUUID();
+            const frameName = `fitpro-sync-${nonce}`;
+            const frame = document.createElement('iframe');
+            frame.name = frameName;
+            frame.title = 'Risposta sincronizzazione Google Sheets';
+            frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:-10px;opacity:0;border:0';
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = connection.endpoint;
+            form.target = frameName;
+            form.acceptCharset = 'UTF-8';
+            form.style.display = 'none';
+            const fields = { payload: JSON.stringify({ action, key: connection.key, ...payload }), nonce };
+            Object.entries(fields).forEach(([name, value]) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value;
+                form.appendChild(input);
+            });
+
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                const signal = sheetsRequest?.signal;
+                const finish = (error, value) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timeout);
+                    window.removeEventListener('message', onMessage);
+                    signal?.removeEventListener('abort', onAbort);
+                    frame.remove();
+                    form.remove();
+                    if (error) reject(error);
+                    else resolve(value);
+                };
+                const onAbort = () => {
+                    const error = new Error('Richiesta interrotta.');
+                    error.name = 'AbortError';
+                    finish(error);
+                };
+                const onMessage = event => {
+                    if (event.source !== frame.contentWindow ||
+                        !/^https:\/\/(?:script\.google\.com|[a-z0-9.-]+\.googleusercontent\.com)$/.test(event.origin) ||
+                        event.data?.nonce !== nonce || !event.data.payload) return;
+                    if (event.data.payload.error) finish(new Error(event.data.payload.error));
+                    else finish(null, event.data.payload);
+                };
+                const timeout = setTimeout(() => finish(new Error('Apps Script non ha risposto in tempo.')), 25000);
+                window.addEventListener('message', onMessage);
+                signal?.addEventListener('abort', onAbort, { once: true });
+                document.body.appendChild(frame);
+                document.body.appendChild(form);
+                if (signal?.aborted) { onAbort(); return; }
+                try { form.submit(); }
+                catch (error) { finish(new Error('Impossibile inviare la richiesta a Apps Script.')); }
+            });
+        }
+
+        function showSheetsConflicts(conflicts) {
+            const container = document.getElementById('sheets-conflict-list');
+            container.innerHTML = conflicts.map((conflict, index) => `
+                <label class="block border border-slate-300 dark:border-slate-700 p-3 space-y-2">
+                    <span class="block text-xs font-bold">${esc(conflict.label)} · ${esc(conflict.field)}</span>
+                    <span class="block text-[10px] text-slate-500">FitPro: ${esc(conflict.local ?? 'vuoto')} · Foglio: ${esc(conflict.remote ?? 'vuoto')}</span>
+                    <select data-conflict-index="${index}" class="w-full bg-slate-200 dark:bg-slate-800 p-2 text-xs">
+                        <option value="">Scegli quale versione tenere</option>
+                        <option value="local">Mantieni FitPro</option>
+                        <option value="remote">Mantieni Foglio Google</option>
+                    </select>
+                </label>`).join('');
+            document.getElementById('modal-sheets-conflicts').classList.remove('hidden');
+        }
+
+        function chooseAllSheetsConflicts(side) {
+            document.querySelectorAll('#sheets-conflict-list select').forEach(select => { select.value = side; });
+        }
+
+        function cancelSheetsConflicts() {
+            pendingSheetsConflicts = null;
+            closeModal('modal-sheets-conflicts');
+            sheetsStatus = 'Conflitti in attesa di una scelta.';
+            renderSheetsStatus();
+        }
+
+        async function resolveSheetsConflicts() {
+            if (!pendingSheetsConflicts) return;
+            const selects = [...document.querySelectorAll('#sheets-conflict-list select')];
+            if (selects.some(select => !select.value)) {
+                showToast('Scegli una versione per ogni campo in conflitto.', 'warning');
+                return;
+            }
+            const choices = {};
+            selects.forEach(select => {
+                const conflict = pendingSheetsConflicts.conflicts[Number(select.dataset.conflictIndex)];
+                choices[`${conflict.key}|${conflict.field}`] = select.value;
+            });
+            const state = pendingSheetsConflicts;
+            pendingSheetsConflicts = null;
+            closeModal('modal-sheets-conflicts');
+            try {
+                await commitSheetsMerge(state.connection, state.read, localSheetRows(), choices);
+            } catch (error) {
+                sheetsStatus = error.message || 'Sincronizzazione non riuscita.';
+                renderSheetsStatus();
+            }
+        }
+
+        function sheetRecordsEqual(left, right) {
+            const normalized = records => records.map(record => [sheetRecordKey(record), record])
+                .sort((a, b) => a[0].localeCompare(b[0]));
+            return JSON.stringify(normalized(left)) === JSON.stringify(normalized(right));
+        }
+
+        async function commitSheetsMerge(connection, read, localRecords, choices) {
+            const localFingerprint = JSON.stringify(localSheetRows());
+            const meta = sheetsMeta();
+            const remoteRecords = parseSheetRows(read.rows);
+            validateSheetRecordIds(localRecords);
+            validateSheetRecordIds(remoteRecords);
+            const base = meta.bases[connection.endpoint] ||
+                (meta.baseEndpoint === connection.endpoint ? meta.base : []);
+            const merged = mergeSheetRecords(base, localRecords, remoteRecords, choices);
+            if (merged.conflicts.length) {
+                const labels = new Map([...localRecords, ...remoteRecords].map(record => [sheetRecordKey(record), record.name]));
+                const conflicts = merged.conflicts.map(conflict => ({ ...conflict,
+                    label: labels.get(conflict.key) || conflict.key }));
+                pendingSheetsConflicts = { connection, read, records: localRecords, conflicts };
+                showSheetsConflicts(conflicts);
+                sheetsStatus = `${conflicts.length} conflitti da risolvere.`;
+                renderSheetsStatus();
+                return false;
+            }
+            const routineArchives = new Set(merged.records.filter(record => record.kind === 'routine' && record.archived)
+                .map(record => record.routineId));
+            merged.records = merged.records.map(record => record.kind === 'exercise' && routineArchives.has(record.routineId)
+                ? { ...record, archived: true } : record);
+            let result = { editUrl: read.editUrl };
+            if (remoteRecords.needsIdWrite || !sheetRecordsEqual(merged.records, remoteRecords)) {
+                const rows = sheetRowsForTransport(merged.records);
+                result = await postSheets('write', connection, {
+                    expectedVersion: read.version, expectedHash: read.hash, rows
+                });
+            }
+            if (result.stale) {
+                sheetsStatus = 'Il foglio è cambiato durante la sincronizzazione. Riconcilio la versione aggiornata…';
+                renderSheetsStatus();
+                const latest = await postSheets('read', connection);
+                return commitSheetsMerge(connection, latest, localSheetRows(), choices);
+            }
+            if (activeWorkout) throw new Error('Allenamento iniziato durante la sincronizzazione. Nessuna scheda applicata.');
+            if (JSON.stringify(localSheetRows()) !== localFingerprint) {
+                saveSheetsMeta(saveSheetsBase({ ...sheetsMeta(), archives: merged.records.filter(record => record.archived) }, connection.endpoint, merged.records));
+                sheetsStatus = 'Modifiche locali mantenute. Nuova sincronizzazione in attesa.';
+                scheduleSheetsSync();
+            } else if (sheetRecordsEqual(localRecords, merged.records)) {
+                saveSheetsMeta(saveSheetsBase({ ...sheetsMeta(), archives: merged.records.filter(record => record.archived) }, connection.endpoint, merged.records));
+                lastSyncedAppFingerprint = JSON.stringify(localSheetRows());
+            } else {
+                updateLocalRoutines(merged.records, connection.endpoint);
+                if (activeTab === 'home' || activeTab === 'schede') renderRoutineViews();
+                else if (activeTab === 'progressi') renderProgressiTab();
+            }
+            const linked = { ...connection, editUrl: result.editUrl };
+            localStorage.setItem(SHEETS_CONNECTION_KEY, JSON.stringify(linked));
+            sheetsConnection = linked;
+            sheetsStatus = `Sincronizzato alle ${new Date().toLocaleTimeString('it-IT')}.`;
+            renderSheetsStatus();
+            return true;
+        }
+
+        async function syncSheets(connection = sheetsConnection, connecting = false) {
+            if (!connection || sheetsRequest || pendingSheetsConflicts || (!connecting && document.hidden)) return;
+            if (activeWorkout) {
+                sheetsStatus = 'Sincronizzazione in pausa durante l’allenamento.';
                 renderSheetsStatus();
                 return;
             }
             const request = new AbortController();
             sheetsRequest = request;
-            const timeout = setTimeout(() => request.abort(), 15000);
-            if (connecting) {
-                sheetsStatus = 'Collegamento in corso…';
-                renderSheetsStatus();
-            }
+            const timeout = setTimeout(() => request.abort(), 20000);
+            sheetsStatus = connecting ? 'Collegamento e confronto delle schede…' : 'Controllo modifiche…';
+            renderSheetsStatus();
             try {
-                const response = await fetch(connection.endpoint, {
-                    method: 'POST',
-                    body: connection.key,
-                    credentials: 'omit',
-                    signal: request.signal
-                });
-                if (!response.ok) throw new Error('Apps Script non raggiungibile.');
-                const result = await response.json();
-                if (result.error) throw new Error(result.error);
-                if (!Array.isArray(result.rows) ||
-                    !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit(?:#gid=\d+)?$/.test(result.editUrl)) {
-                    throw new Error('Risposta del foglio non valida.');
+                const read = await postSheets('read', connection);
+                if (!Array.isArray(read.rows) || !Number.isFinite(Number(read.version)) || !read.hash) {
+                    throw new Error('Aggiorna e ridistribuisci Apps Script per attivare la sincronizzazione bidirezionale.');
                 }
                 if (activeWorkout || request.signal.aborted) return;
-                const routines = updateRoutinesFromSheet(result.rows, appData.routines);
-                if (JSON.stringify(routines) !== JSON.stringify(appData.routines)) {
-                    const updated = { ...appData, routines };
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-                    appData = updated;
-                    if (activeTab === 'home' || activeTab === 'schede') renderRoutineViews();
+                const success = await commitSheetsMerge(connection, read, localSheetRows(), sheetsConflictChoices);
+                if (success) {
+                    sheetsConflictChoices = {};
+                    localStorage.setItem(SHEETS_CONNECTION_KEY, JSON.stringify(sheetsConnection));
                 }
-                const linked = { ...connection, editUrl: result.editUrl };
-                if (connecting || linked.editUrl !== sheetsConnection?.editUrl) {
-                    localStorage.setItem(SHEETS_CONNECTION_KEY, JSON.stringify(linked));
-                    sheetsConnection = linked;
-                }
-                sheetsStatus = 'Ultimo aggiornamento: ' + new Date().toLocaleTimeString('it-IT');
             } catch (error) {
                 if (sheetsRequest !== request) return;
-                sheetsStatus = error.name === 'AbortError' ? 'Il foglio non ha risposto in tempo.' :
-                    error instanceof SyntaxError || error instanceof TypeError ?
-                        'Impossibile leggere il foglio. Controlla la connessione e il deployment di Apps Script.' : error.message;
+                sheetsStatus = error.name === 'AbortError' ? 'Il foglio non ha risposto in tempo.' : error.message;
             } finally {
                 clearTimeout(timeout);
                 if (sheetsRequest === request) {
                     sheetsRequest = null;
                     renderSheetsStatus();
+                    if (sheetsConnection && lastSyncedAppFingerprint !== JSON.stringify(localSheetRows())) scheduleSheetsSync();
                 }
             }
         }
