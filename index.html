@@ -2837,7 +2837,7 @@ function doPost(event) {
   const props = PropertiesService.getScriptProperties();
   if (!body.key || body.key !== props.getProperty('fitproKey')) return json_({ error: 'Chiave privata non valida.' }, nonce);
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(10000)) return json_({ busy: true, error: 'Foglio occupato, riprovo tra poco.' }, nonce);
   try {
     const file = SpreadsheetApp.openById(props.getProperty('fitproId'));
     const tab = file.getSheetByName('FitPro');
@@ -3045,10 +3045,14 @@ function json_(value, nonce) {
                     if (event.source !== frame.contentWindow ||
                         !/^https:\/\/(?:script\.google\.com|[a-z0-9.-]+\.googleusercontent\.com)$/.test(event.origin) ||
                         event.data?.nonce !== nonce || !event.data.payload) return;
-                    if (event.data.payload.error) finish(new Error(event.data.payload.error));
+                    if (event.data.payload.error) {
+                        const error = new Error(event.data.payload.error);
+                        if (event.data.payload.busy) error.name = 'BusyError';
+                        finish(error);
+                    }
                     else finish(null, event.data.payload);
                 };
-                const timeout = setTimeout(() => finish(new Error('Apps Script non ha risposto in tempo.')), 25000);
+                const timeout = setTimeout(() => finish(new Error('Apps Script non ha risposto in tempo.')), 45000);
                 window.addEventListener('message', onMessage);
                 signal?.addEventListener('abort', onAbort, { once: true });
                 document.body.appendChild(frame);
@@ -3180,7 +3184,7 @@ function json_(value, nonce) {
             }
             const request = new AbortController();
             sheetsRequest = request;
-            const timeout = setTimeout(() => request.abort(), 20000);
+            const timeout = setTimeout(() => request.abort(), 90000);
             sheetsStatus = connecting ? 'Collegamento e confronto delle schede…' : 'Controllo modifiche…';
             renderSheetsStatus();
             try {

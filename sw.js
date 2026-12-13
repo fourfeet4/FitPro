@@ -1,4 +1,4 @@
-const CACHE = 'fitpro-v34';
+const CACHE = 'fitpro-v35';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
