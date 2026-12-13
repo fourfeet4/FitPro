@@ -2683,7 +2683,7 @@
                 } : {
                     kind, routineId, exerciseId: id || `ex-${crypto.randomUUID()}`, name,
                     sets: Number(cell(row, 'Serie')), repMin: Number(cell(row, 'Minimo')),
-                    repMax: Number(cell(row, 'Massimo')), unit: String(cell(row, 'Unità')).trim(),
+                    repMax: Number(cell(row, 'Massimo')), unit: String(cell(row, 'Unità')).trim() || findExercise(id)?.unit || 'reps',
                     startWeight: Number(String(cell(row, 'Peso kg')).replace(',', '.')),
                     lift: String(cell(row, 'Massimale collegato')).trim(),
                     order: Number.isFinite(orderCell) && orderCell >= 0 ? orderCell : records.filter(item => item.kind === kind && item.routineId === routineId).length,
