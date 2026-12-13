@@ -2941,7 +2941,7 @@ function json_(value, nonce) {
     'const raw=atob(' + JSON.stringify(encoded) + ');' +
     'const bytes=Uint8Array.from(raw,ch=>ch.charCodeAt(0));' +
     'const payload=JSON.parse(new TextDecoder().decode(bytes));' +
-    'window.parent.postMessage({nonce:' + JSON.stringify(String(nonce || '')) + ',payload:payload},"*");' +
+    'window.top.postMessage({nonce:' + JSON.stringify(String(nonce || '')) + ',payload:payload},"*");' +
     '</scr' + 'ipt></body></html>';
   return HtmlService.createHtmlOutput(html).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }`;
@@ -3042,8 +3042,7 @@ function json_(value, nonce) {
                     finish(error);
                 };
                 const onMessage = event => {
-                    if (event.source !== frame.contentWindow ||
-                        !/^https:\/\/(?:script\.google\.com|[a-z0-9.-]+\.googleusercontent\.com)$/.test(event.origin) ||
+                    if (!/^https:\/\/(?:script\.google\.com|[a-z0-9.-]+\.googleusercontent\.com)$/.test(event.origin) ||
                         event.data?.nonce !== nonce || !event.data.payload) return;
                     if (event.data.payload.error) {
                         const error = new Error(event.data.payload.error);
