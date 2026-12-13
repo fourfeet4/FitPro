@@ -2943,7 +2943,7 @@ function json_(value, nonce) {
     'const payload=JSON.parse(new TextDecoder().decode(bytes));' +
     'window.parent.postMessage({nonce:' + JSON.stringify(String(nonce || '')) + ',payload:payload},"*");' +
     '</scr' + 'ipt></body></html>';
-  return HtmlService.createHtmlOutput(html);
+  return HtmlService.createHtmlOutput(html).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }`;
             document.getElementById('sheets-key').value = key;
             code.focus();
